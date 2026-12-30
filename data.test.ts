@@ -37,3 +37,18 @@ test("quote, send, approve once and decline another", async () => {
   assert.equal(report(d).waiting, 27500);
   assert.equal(report(d).recovered, 124005);
 });
+test("logging a priced extra affects waiting only, included work stays free", async () => {
+  const db = demo();
+  const input = { client: 1, work: "Rush report", cents: 17500 };
+  await db.log({ ...input, status: "Waiting for client" });
+  const included = await db.log({ ...input, status: "Included" });
+  assert.equal(included.cents, 0);
+  const t = report(await db.read());
+  assert.equal(t.waiting, 52500);
+  assert.equal(t.recovered, 123000);
+  assert.equal(t.rows[1].waiting, 35000);
+  await assert.rejects(db.decide(included.id, "Approved", ""));
+  await assert.rejects(
+    db.log({ ...input, status: "Waiting for client", cents: price("1.999") }),
+  );
+});
